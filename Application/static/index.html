@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=20261111_10">
+  <link rel="stylesheet" href="/static/css/style.css?v=20261111_14">
 </head>
 
 <body>
@@ -909,7 +909,7 @@
                 <div class="result-side-column">
 
                 <div class="conclusion-card" id="conclusion-card">
-                  <!-- The main answer: disease, confidence source, and next step. -->
+                  <!-- The main answer: the disease(s) found on the leaf, with the signs of each. -->
                   <div class="indicator-block indicator-global">
                     <div class="indicator-header">
                       <span class="indicator-badge badge-result">
@@ -927,25 +927,16 @@
                       <div class="conclusion-text-wrap">
                         <h3 class="conclusion-disease-name" id="conclusion-disease-name">Bệnh Thán Thư</h3>
                       </div>
-                      <div class="global-conf-badge-wrap">
-                        <div class="conf-score-large" id="global-conf-score">98.5%</div>
-                        <div class="conf-score-sub" id="global-conf-sub">Độ tin cậy AI</div>
-                      </div>
                     </div>
                   </div>
 
                   <!-- Disease chips are only shown for genuinely mixed results. -->
                   <div class="detected-diseases-row" id="detected-diseases-row"></div>
 
-                  <div class="next-action-box" id="next-action-box">
-                    <span class="next-action-label"><i class="fa-solid fa-arrow-right"></i> Nên làm ngay</span>
-                    <p id="next-action-text"></p>
-                  </div>
-
-                  <details class="result-inline-details" id="signs-details">
-                    <summary>Dấu hiệu và nhận định</summary>
+                  <details class="result-inline-details" id="signs-details" open>
+                    <summary>Dấu hiệu nhận biết trên lá</summary>
                     <div class="advisory-box">
-                      <p class="advisory-text" id="conclusion-advisory-text"></p>
+                      <div class="advisory-text" id="conclusion-advisory-text"></div>
                     </div>
                   </details>
                 </div>
@@ -954,14 +945,19 @@
                 <section class="care-guide-card" id="disease-guide-section" aria-labelledby="guide-protocol-heading">
                   <div class="care-guide-header">
                     <h3 class="care-guide-title">
-                      <i class="fa-solid fa-book-medical"></i>
-                      <span id="guide-protocol-heading">Hướng dẫn chăm sóc chi tiết</span>
+                      <button type="button" class="care-guide-toggle" id="btn-care-toggle" aria-expanded="true" aria-controls="care-guide-body">
+                        <i class="fa-solid fa-book-medical"></i>
+                        <span id="guide-protocol-heading">Hướng dẫn chăm sóc chi tiết</span>
+                        <i class="fa-solid fa-chevron-down care-guide-chevron" aria-hidden="true"></i>
+                      </button>
                     </h3>
                     <button type="button" class="btn-link-wiki" id="btn-jump-to-wiki">
                       <i class="fa-solid fa-book-atlas"></i>
                       <span>Xem bách khoa lá điều</span>
                     </button>
                   </div>
+
+                  <div class="care-guide-body" id="care-guide-body">
 
                   <div class="priority-directive-box" id="priority-directive-box">
                     <div class="priority-icon"><i class="fa-solid fa-shield-virus"></i></div>
@@ -984,6 +980,8 @@
                   <div class="care-guide-block" id="guide-prevention-block">
                     <div class="guide-card-label"><i class="fa-solid fa-seedling"></i><span>Phòng ngừa tái phát</span></div>
                     <ul class="guide-list" id="guide-prevention-list"></ul>
+                  </div>
+
                   </div>
                 </section>
 
@@ -1141,6 +1139,17 @@
         <svg class="lesion-svg-overlay" id="viewer-svg" xmlns="http://www.w3.org/2000/svg"></svg>
       </div>
     </div>
+    <div class="viewer-zoom" role="group" aria-label="Phóng to thu nhỏ">
+      <button type="button" class="viewer-zoom-btn" id="btn-viewer-zoom-out" aria-label="Thu nhỏ" title="Thu nhỏ (−)">
+        <i class="fa-solid fa-magnifying-glass-minus"></i>
+      </button>
+      <button type="button" class="viewer-zoom-level" id="btn-viewer-zoom-reset" aria-label="Về kích thước vừa khung" title="Về kích thước vừa khung (0)">100%</button>
+      <button type="button" class="viewer-zoom-btn" id="btn-viewer-zoom-in" aria-label="Phóng to" title="Phóng to (+)">
+        <i class="fa-solid fa-magnifying-glass-plus"></i>
+      </button>
+      <span class="viewer-zoom-hint viewer-zoom-hint-mouse">Cuộn chuột để phóng to · kéo để di chuyển · nhấp đúp để phóng nhanh</span>
+      <span class="viewer-zoom-hint viewer-zoom-hint-touch">Chụm hai ngón để phóng to · kéo để di chuyển</span>
+    </div>
   </div>
 
   <!-- Camera: live preview -> capture -> review -> use photo -->
@@ -1214,8 +1223,7 @@
   <!-- Main JavaScript Application Logic -->
   <!-- API base URL: empty = same origin (local run). The Vercel build overwrites this file. -->
   <script src="/static/config.js"></script>
-  <script src="/static/js/app.js?v=20261111_11"></script>
-  <script src="/static/js/app.js?v=20261111_10"></script>
+  <script src="/static/js/app.js?v=20261111_14"></script>
 </body>
 
 </html>

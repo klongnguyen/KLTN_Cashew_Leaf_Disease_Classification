@@ -85,7 +85,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const conclusionModeTag = document.getElementById('conclusion-mode-tag');
   const conclusionDiseaseName = document.getElementById('conclusion-disease-name');
   const conclusionAdvisoryText = document.getElementById('conclusion-advisory-text');
-  const nextActionText = document.getElementById('next-action-text');
   const diseaseIconBox = document.getElementById('disease-icon-box');
   const conclusionIcon = document.getElementById('conclusion-icon');
   const detectedDiseasesRow = document.getElementById('detected-diseases-row');
@@ -653,7 +652,8 @@ document.addEventListener('DOMContentLoaded', () => {
     activeResultView.classList.remove('hidden');
     diagnoseView.classList.add('has-result');
     diagnoseView.classList.remove('has-selection');
-    document.querySelectorAll('#active-result-view details').forEach(details => { details.open = false; });
+    // Extra information starts closed; the signs of the disease(s) found stay open.
+    document.querySelectorAll('#active-result-view details').forEach(details => { details.open = details.id === 'signs-details'; });
     setStatus('Đã chẩn đoán');
 
     // 1. Image Preview & Dimensions
@@ -697,40 +697,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const conclusionCard = document.getElementById('conclusion-card');
     conclusionDiseaseName.textContent = conclusion.label === 'not_cashew_leaf' ? 'Ảnh không phải lá điều' : conclusion.label_vn;
 
-    const actions = ((result.treatment_plan && result.treatment_plan.urgent_actions) || []).map(userText).filter(Boolean);
-    const suggestedAction = conclusion.ood_rejected
-      ? 'Hãy chọn ảnh lá điều rõ hơn để nhận diện lại. Ảnh này không phù hợp để kết luận bệnh.'
-      : conclusion.abstain
-        ? 'Chụp lại ảnh rõ hơn hoặc hỏi cán bộ chuyên môn trước khi xử lý. Chưa phun thuốc diện rộng.'
-        : conclusion.label === 'healthy'
-          ? 'Tiếp tục theo dõi lá và kiểm tra vườn định kỳ.'
-          : actions[0] || 'Kiểm tra lại các vùng được đánh dấu trên lá và theo dõi diễn biến.';
-    const uncertain = !conclusion.ood_rejected && !conclusion.abstain && conclusion.label !== 'healthy'
-      && conclusion.confidence_percent != null && conclusion.confidence_percent < 70;
-    nextActionText.textContent = uncertain
-      ? `Kết quả còn chưa chắc chắn; hãy đối chiếu vết trên lá. ${suggestedAction}`
-      : suggestedAction;
-
-    // Populate Indicator 1: Whole-Leaf Confidence
-    const globalConfEl = document.getElementById('global-conf-score');
-    if (globalConfEl) {
-      globalConfEl.textContent = (conclusion.confidence_percent === null || conclusion.confidence_percent === undefined)
-        ? '—'
-        : `${conclusion.confidence_percent}%`;
-      globalConfEl.parentElement.classList.toggle('hidden', conclusion.ood_rejected || conclusion.abstain || conclusion.confidence_percent == null);
-    }
-
+    // Only the name(s) of the disease found are shown. Scores stay out of the interface.
     const ind1Title = document.getElementById('indicator1-title');
-    const confSub = document.getElementById('global-conf-sub');
     if (conclusion.ood_rejected) {
       if (ind1Title) ind1Title.textContent = 'Chưa thể nhận diện';
-      if (confSub) confSub.textContent = 'Không áp dụng';
-    } else if (conclusion.confidence_source === 'box') {
-      if (ind1Title) ind1Title.textContent = conclusion.is_multi_disease ? 'Phát hiện nhiều bệnh' : 'Kết quả nhận diện';
-      if (confSub) confSub.textContent = 'Độ tin cậy vùng rõ nhất';
+    } else if (conclusion.abstain) {
+      if (ind1Title) ind1Title.textContent = 'Cần kiểm tra thêm';
     } else {
-      if (ind1Title) ind1Title.textContent = conclusion.abstain ? 'Cần kiểm tra thêm' : 'Kết quả nhận diện';
-      if (confSub) confSub.textContent = 'Độ tin cậy toàn ảnh';
+      if (ind1Title) ind1Title.textContent = conclusion.is_multi_disease ? 'Phát hiện nhiều bệnh' : 'Kết quả nhận diện';
     }
 
     if (conclusion.abstain) {
@@ -738,25 +712,10 @@ document.addEventListener('DOMContentLoaded', () => {
       conclusionModeTag.innerHTML = '<i class="fa-solid fa-user-doctor"></i> Cần kiểm tra thêm';
       conclusionModeTag.className = 'badge-conclusion-tag abstain-mode';
 
-      let top2Html = '';
-      if (result.top2 && result.top2.length >= 2) {
-        const t1 = result.top2[0];
-        const t2 = result.top2[1];
-        const pDesc = result.probabilities_desc || [];
-        const item1 = pDesc.find(p => p.class_key === t1[0]) || {};
-        const item2 = pDesc.find(p => p.class_key === t2[0]) || {};
-        const name1 = item1.label_vn || t1[0];
-        const name2 = item2.label_vn || t2[0];
-        top2Html = `<div style="margin-top: 0.5rem; padding: 0.45rem 0.65rem; background: #fef08a; border-radius: 3px; font-size: 0.76rem; color: #713f12; border: 1px solid #facc15;">
-          <i class="fa-solid fa-scale-balanced" style="margin-right: 0.35rem;"></i>
-          <strong>Phân vân giữa 2 khả năng:</strong> 1. ${name1} (${(t1[1] * 100).toFixed(1)}%) &bull; 2. ${name2} (${(t2[1] * 100).toFixed(1)}%)
-        </div>`;
-      }
-      conclusionAdvisoryText.textContent = userText(conclusion.symptoms);
-      if (top2Html) conclusionAdvisoryText.insertAdjacentHTML('beforeend', top2Html);
+      renderSigns(buildAbstainSigns(result));
     } else {
       if (conclusionCard) conclusionCard.classList.remove('is-abstain');
-      conclusionAdvisoryText.textContent = userText(conclusion.symptoms);
+      renderSigns(buildSigns(result));
 
       if (conclusion.is_multi_disease) {
         conclusionModeTag.innerHTML = '<i class="fa-solid fa-viruses"></i> Nhiều bệnh';
@@ -865,7 +824,7 @@ document.addEventListener('DOMContentLoaded', () => {
     svg.setAttribute('preserveAspectRatio', 'none');
 
     const renderedW = img.clientWidth || (canvas ? canvas.clientWidth : nw);
-    const zoom = s.zoomable ? computeZoom(canvas, mw) : { s: 1, tx: 0, ty: 0 };
+    const zoom = s.zoomable ? computeZoom(canvas, mw) : { s: s === viewerSurface ? view.s : 1, tx: 0, ty: 0 };
     // Divide by the zoom so labels keep a constant on-screen size when zoomed
     const unitsPerPx = renderedW > 0 ? (mw / renderedW) / zoom.s : 1;
 
@@ -1185,6 +1144,49 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
   }
 
+  /**
+   * Signs shown under the answer. Every disease found on the leaf gets its own
+   * description (what its lesions look like), never one generic sentence.
+   */
+  function buildSigns(result) {
+    const conclusion = result.conclusion;
+    const found = (result.diseases_detected || []).filter(d => d && userText(d.symptoms));
+    if (conclusion.is_multi_disease && found.length > 0) {
+      return { items: found.map(d => ({ name: d.label_vn, color: d.color_hex, text: userText(d.symptoms) })) };
+    }
+    return { text: userText(conclusion.symptoms) };
+  }
+
+  /** Not sure which disease it is: list the likely candidates with the signs to compare against the leaf. */
+  function buildAbstainSigns(result) {
+    const probs = result.probabilities_desc || [];
+    const keys = (result.top2 || []).map(t => t[0]).filter(k => k && k !== 'healthy' && k !== 'not_cashew_leaf');
+    const items = keys
+      .map(k => probs.find(p => p.class_key === k))
+      .filter(p => p && userText(p.symptoms))
+      .map(p => ({ name: p.label_vn, color: p.color_hex, text: userText(p.symptoms) }));
+    return {
+      lead: 'Chưa đủ chắc chắn để kết luận. Hãy đối chiếu lá của bạn với dấu hiệu của từng bệnh dưới đây:',
+      items,
+      text: items.length ? '' : 'Chưa đủ chắc chắn để kết luận. Hãy chụp lại ảnh rõ hơn hoặc hỏi cán bộ chuyên môn.',
+    };
+  }
+
+  function renderSigns({ lead = '', items = [], text = '' }) {
+    if (!conclusionAdvisoryText) return;
+    const parts = [];
+    if (lead) parts.push(`<p class="signs-lead">${escapeHtml(lead)}</p>`);
+    if (items.length) {
+      parts.push('<ul class="signs-list">' + items.map(it => `
+        <li class="signs-item" style="--sign-color: ${escapeHtml(it.color || '#64748b')};">
+          <strong class="signs-name">${escapeHtml(it.name)}</strong>
+          <span class="signs-text">${escapeHtml(it.text)}</span>
+        </li>`).join('') + '</ul>');
+    }
+    if (text) parts.push(`<p class="signs-plain">${escapeHtml(text)}</p>`);
+    conclusionAdvisoryText.innerHTML = parts.join('');
+  }
+
   function renderDetectedDiseasesRow(diseasesDetected) {
     if (!detectedDiseasesRow) return;
     detectedDiseasesRow.innerHTML = '';
@@ -1242,9 +1244,6 @@ document.addEventListener('DOMContentLoaded', () => {
             <span>Chiếm: <strong>${box.area_percent}% ảnh</strong></span>
           </div>
           <div class="lesion-card-bottom">
-            ${(box.conf_percent === null || box.conf_percent === undefined)
-              ? `<span class="lesion-conf-score" title="Vùng tìm theo màu sắc, không có điểm tin cậy của mô hình"><i class="fa-solid fa-circle-question"></i> Vùng nghi ngờ (chưa chấm điểm)</span>`
-              : `<span class="lesion-conf-score"><i class="fa-solid fa-bullseye"></i> Độ tin cậy: <strong>${box.conf_percent}%</strong></span>`}
             <button type="button" class="btn-locate-lesion" title="Chỉ hiện vùng này trên ảnh (bấm lại để hiện tất cả)">
               <i class="fa-solid fa-crosshairs"></i> Chỉ xem vùng này
             </button>
@@ -1294,17 +1293,13 @@ document.addEventListener('DOMContentLoaded', () => {
       guidePriorityNote.textContent = showPriority ? priorityText : '';
     }
 
-    // Garden care / next steps. The first action is already shown in the
-    // "Nên làm ngay" box right above, so it is not repeated in the list.
+    // Garden care / next steps
     if (guideUrgentList) {
       guideUrgentList.innerHTML = '';
       const planActions = (treatmentPlan.urgent_actions || []).map(userText).filter(Boolean);
-      let actions = planActions.length > 0
+      const actions = planActions.length > 0
         ? planActions
         : ['Duy trì vệ sinh thông thoáng vườn điều và theo dõi định kỳ.'];
-      const shownAbove = nextActionText ? nextActionText.textContent : '';
-      const remaining = actions.filter(action => !shownAbove.includes(action));
-      if (remaining.length > 0) actions = remaining;
       actions.forEach(action => {
         const li = document.createElement('li');
         li.textContent = action;
@@ -1354,6 +1349,19 @@ document.addEventListener('DOMContentLoaded', () => {
         guidePreventionList.appendChild(li);
       });
     }
+  }
+
+  // Care guide: the arrow opens / closes the whole guide
+  const btnCareToggle = document.getElementById('btn-care-toggle');
+  const careGuideBody = document.getElementById('care-guide-body');
+  const careGuideCard = document.getElementById('disease-guide-section');
+  if (btnCareToggle && careGuideBody && careGuideCard) {
+    btnCareToggle.addEventListener('click', () => {
+      const collapsed = !careGuideBody.hidden;
+      careGuideBody.hidden = collapsed;
+      careGuideCard.classList.toggle('is-collapsed', collapsed);
+      btnCareToggle.setAttribute('aria-expanded', String(!collapsed));
+    });
   }
 
   // ================= 4. FULL-SCREEN LAYERS: HISTORY, VIEWER, CAMERA =================
@@ -1420,6 +1428,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     viewerSvg.innerHTML = '';
     viewerSvg.style.display = isBboxVisible ? 'block' : 'none';
+    resetView();
     modalFullImg.classList.remove('raw-orientation');
     modalFullImg.style.width = '';
     modalFullImg.style.height = '';
@@ -1456,9 +1465,193 @@ document.addEventListener('DOMContentLoaded', () => {
     new ResizeObserver(() => {
       if (!viewerOpen) return;
       cancelAnimationFrame(viewerRaf);
-      viewerRaf = requestAnimationFrame(() => layoutSurface(viewerSurface, false));
+      viewerRaf = requestAnimationFrame(() => {
+        layoutSurface(viewerSurface, false);
+        applyView(false);
+      });
     }).observe(viewerStage);
   }
+
+  // ---------- Viewer zoom & pan (wheel at the cursor, drag, pinch, buttons, keys) ----------
+
+  const VIEW_MIN = 1;
+  const VIEW_MAX = 12;
+  const view = { s: 1, tx: 0, ty: 0 };   // scale relative to "fit", translation from the centred position
+  const viewPointers = new Map();        // active pointers on the stage (id -> {x, y})
+  let viewDrag = null;                   // one-finger/mouse pan in progress
+  let viewPinch = null;                  // two-finger pinch in progress
+  let viewSuppressClick = false;
+  let viewLabelRaf = 0;
+
+  const btnZoomIn = document.getElementById('btn-viewer-zoom-in');
+  const btnZoomOut = document.getElementById('btn-viewer-zoom-out');
+  const btnZoomReset = document.getElementById('btn-viewer-zoom-reset');
+
+  function clampView() {
+    view.s = Math.min(VIEW_MAX, Math.max(VIEW_MIN, view.s));
+    // Larger than the stage: edges may not leave a gap; smaller: stays fully inside.
+    // Eased to 0 near 100% so zooming back out glides to the centre instead of snapping.
+    const ease = Math.min(1, (view.s - 1) * 4);
+    const bound = (size, frame) => {
+      const scaled = size * view.s;
+      // overflow beyond the frame + slack, so a cursor-anchored zoom is never fought by the clamp
+      return (Math.max(0, (scaled - frame) / 2) + 0.35 * Math.min(scaled, frame)) * ease;
+    };
+    const maxX = bound(viewerCanvas.offsetWidth, viewerStage.clientWidth);
+    const maxY = bound(viewerCanvas.offsetHeight, viewerStage.clientHeight);
+    view.tx = Math.min(maxX, Math.max(-maxX, view.tx));
+    view.ty = Math.min(maxY, Math.max(-maxY, view.ty));
+  }
+
+  /** Writes the view to the DOM; labels are redrawn (next frame) so they keep a constant on-screen size. */
+  function applyView(redrawLabels = true) {
+    clampView();
+    viewerCanvas.style.transform = view.s === 1 ? '' : `translate(${view.tx}px, ${view.ty}px) scale(${view.s})`;
+    viewerStage.classList.toggle('is-zoomed', view.s > 1);
+    if (btnZoomReset) btnZoomReset.textContent = `${Math.round(view.s * 100)}%`;
+    if (btnZoomIn) btnZoomIn.disabled = view.s >= VIEW_MAX - 1e-6;
+    if (btnZoomOut) btnZoomOut.disabled = view.s <= VIEW_MIN + 1e-6;
+    if (redrawLabels && viewerHasBoxes) {
+      cancelAnimationFrame(viewLabelRaf);
+      viewLabelRaf = requestAnimationFrame(() => viewerOpen && layoutSurface(viewerSurface, false));
+    }
+  }
+
+  function resetView() {
+    view.s = 1; view.tx = 0; view.ty = 0;
+    viewPointers.clear();
+    viewDrag = null;
+    viewPinch = null;
+    viewerStage.classList.remove('is-panning');
+    applyView(false);
+  }
+
+  /** Zoom by `factor`, keeping the point under (clientX, clientY) fixed on screen. */
+  function zoomViewAt(factor, clientX, clientY) {
+    const rect = viewerStage.getBoundingClientRect();
+    const px = clientX - (rect.left + rect.width / 2);
+    const py = clientY - (rect.top + rect.height / 2);
+    const next = Math.min(VIEW_MAX, Math.max(VIEW_MIN, view.s * factor));
+    const ratio = next / view.s;
+    view.tx = px - (px - view.tx) * ratio;
+    view.ty = py - (py - view.ty) * ratio;
+    view.s = next;
+    applyView();
+  }
+
+  function zoomViewCentre(factor) {
+    const rect = viewerStage.getBoundingClientRect();
+    zoomViewAt(factor, rect.left + rect.width / 2, rect.top + rect.height / 2);
+  }
+
+  viewerStage.addEventListener('wheel', (e) => {
+    if (!viewerOpen) return;
+    e.preventDefault();
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+    const delta = Math.max(-300, Math.min(300, e.deltaY * unit));
+    // ctrl+wheel (trackpad pinch) sends small deltas, so it gets a stronger factor
+    zoomViewAt(Math.exp(-delta * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX, e.clientY);
+  }, { passive: false });
+
+  viewerStage.addEventListener('pointerdown', (e) => {
+    if (!viewerOpen || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    viewPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (viewPointers.size === 1) {
+      viewDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    } else if (viewPointers.size === 2) {
+      const [a, b] = [...viewPointers.values()];
+      viewPinch = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 };
+      viewDrag = null;
+      viewSuppressClick = true;
+    }
+  });
+
+  viewerStage.addEventListener('pointermove', (e) => {
+    if (!viewPointers.has(e.pointerId)) return;
+    viewPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (viewPinch && viewPointers.size >= 2) {
+      const [a, b] = [...viewPointers.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+      const cx = (a.x + b.x) / 2;
+      const cy = (a.y + b.y) / 2;
+      view.tx += cx - viewPinch.cx;       // two fingers moving together also pan
+      view.ty += cy - viewPinch.cy;
+      zoomViewAt(dist / viewPinch.dist, cx, cy);
+      viewPinch.dist = dist; viewPinch.cx = cx; viewPinch.cy = cy;
+      return;
+    }
+
+    if (viewDrag && viewDrag.id === e.pointerId) {
+      const dx = e.clientX - viewDrag.x;
+      const dy = e.clientY - viewDrag.y;
+      if (!viewDrag.moved) {
+        if (view.s <= 1 || Math.hypot(dx, dy) < 4) return;   // nothing to pan, or still a click
+        viewDrag.moved = true;
+        viewerStage.classList.add('is-panning');
+        try { viewerStage.setPointerCapture(e.pointerId); } catch (_) { /* pointer already gone */ }
+      }
+      view.tx += dx; view.ty += dy;
+      viewDrag.x = e.clientX; viewDrag.y = e.clientY;
+      applyView(false);
+    }
+  });
+
+  let viewLastTap = null;   // double click / double tap detection (works for mouse and touch alike)
+
+  function endViewPointer(e) {
+    if (!viewPointers.has(e.pointerId)) return;
+    viewPointers.delete(e.pointerId);
+    if (viewDrag && viewDrag.id === e.pointerId) {
+      if (viewDrag.moved) {
+        viewSuppressClick = true;   // a drag must not count as a click on the picture
+        viewLastTap = null;
+      } else if (e.type === 'pointerup' && !viewPinch) {
+        const now = performance.now();
+        if (viewLastTap && now - viewLastTap.t < 350 && Math.hypot(e.clientX - viewLastTap.x, e.clientY - viewLastTap.y) < 28) {
+          viewLastTap = null;
+          if (view.s > 1.01) { view.s = 1; view.tx = 0; view.ty = 0; applyView(); }
+          else zoomViewAt(3, e.clientX, e.clientY);
+        } else {
+          viewLastTap = { t: now, x: e.clientX, y: e.clientY };
+        }
+      }
+      viewDrag = null;
+      viewerStage.classList.remove('is-panning');
+    }
+    if (viewPointers.size < 2) viewPinch = null;
+    if (viewPointers.size === 0) setTimeout(() => { viewSuppressClick = false; }, 0);
+    applyView();
+  }
+  viewerStage.addEventListener('pointerup', endViewPointer);
+  viewerStage.addEventListener('pointercancel', endViewPointer);
+
+  // Capture phase: swallow the click that ends a drag / pinch before boxes or the stage see it
+  viewerStage.addEventListener('click', (e) => {
+    if (viewSuppressClick) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+
+  if (btnZoomIn) btnZoomIn.addEventListener('click', () => zoomViewCentre(1.5));
+  if (btnZoomOut) btnZoomOut.addEventListener('click', () => zoomViewCentre(1 / 1.5));
+  if (btnZoomReset) btnZoomReset.addEventListener('click', () => { resetView(); });
+
+  document.addEventListener('keydown', (e) => {
+    if (!viewerOpen || e.ctrlKey || e.metaKey || e.altKey) return;
+    const top = overlayStack[overlayStack.length - 1];
+    if (!top || top.name !== 'viewer') return;
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomViewCentre(1.5); }
+    else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomViewCentre(1 / 1.5); }
+    else if (e.key === '0') { e.preventDefault(); resetView(); }
+    else if (view.s > 1 && e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      const step = 60;
+      if (e.key === 'ArrowLeft') view.tx += step;
+      if (e.key === 'ArrowRight') view.tx -= step;
+      if (e.key === 'ArrowUp') view.ty += step;
+      if (e.key === 'ArrowDown') view.ty -= step;
+      applyView(false);
+    }
+  });
 
   btnZoomImage.addEventListener('click', () => {
     if (viewerSource) openViewer({ src: viewerSource.src, title: viewerSource.title, withBoxes: true });
