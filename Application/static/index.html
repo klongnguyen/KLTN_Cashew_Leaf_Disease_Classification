@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=20261111_15">
+  <link rel="stylesheet" href="/static/css/style.css?v=20261111_20">
 </head>
 
 <body>
@@ -819,6 +819,15 @@
          ======================================================================= -->
     <section class="page-view hidden" id="view-diagnose">
 
+      <!-- Photos diagnosed in this browser tab: click one to see its earlier result again -->
+      <aside class="history-rail hidden" id="history-rail" aria-label="Ảnh đã chẩn đoán">
+        <div class="history-head">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <span>Đã chẩn đoán</span>
+        </div>
+        <ul class="history-list" id="history-list"></ul>
+      </aside>
+
       <div class="app-grid">
 
         <!-- ================= LEFT COLUMN: DIAGNOSIS RESULTS & REGION BOX ================= -->
@@ -895,6 +904,21 @@
                       <button type="button" class="btn-ghost-sm" id="btn-zoom-image" title="Xem ảnh toàn màn hình">
                         <i class="fa-solid fa-expand"></i> Phóng to
                       </button>
+                      <div class="download-wrap" id="download-wrap">
+                        <button type="button" class="btn-ghost-sm" id="btn-download" aria-haspopup="menu" aria-expanded="false" aria-controls="download-menu" title="Tải ảnh xuống">
+                          <i class="fa-solid fa-download"></i> Tải ảnh <i class="fa-solid fa-chevron-up download-caret" aria-hidden="true"></i>
+                        </button>
+                        <div class="download-menu hidden" id="download-menu" role="menu">
+                          <button type="button" role="menuitem" data-download="plain">
+                            <i class="fa-regular fa-image"></i>
+                            <span><strong>Ảnh gốc</strong><small>Không có khung bao</small></span>
+                          </button>
+                          <button type="button" role="menuitem" data-download="boxed" id="btn-download-boxed">
+                            <i class="fa-solid fa-vector-square"></i>
+                            <span><strong>Ảnh có khung bao</strong><small>Đánh dấu các vùng nghi bệnh</small></span>
+                          </button>
+                        </div>
+                      </div>
                       <button type="button" class="btn-ghost-sm" id="btn-camera-result" title="Chụp ảnh mới bằng camera">
                         <i class="fa-solid fa-camera"></i> Chụp ảnh
                       </button>
@@ -1038,7 +1062,7 @@
                   <i class="fa-solid fa-cloud-arrow-up"></i>
                 </div>
                 <h3 class="dropzone-title">Chọn ảnh lá điều</h3>
-                <p class="dropzone-desc">Bấm để chọn hoặc kéo ảnh vào đây · JPG, PNG, WEBP · tối đa 25 MB</p>
+                <p class="dropzone-desc">Bấm để chọn, kéo ảnh vào đây hoặc dán bằng Ctrl+V · JPG, PNG, WEBP · tối đa 25 MB</p>
               </div>
             </div>
 
@@ -1221,7 +1245,7 @@
   <!-- Main JavaScript Application Logic -->
   <!-- API base URL: empty = same origin (local run). The Vercel build overwrites this file. -->
   <script src="/static/config.js"></script>
-  <script src="/static/js/app.js?v=20261111_15"></script>
+  <script src="/static/js/app.js?v=20261111_20"></script>
 </body>
 
 </html>

@@ -240,6 +240,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     showOnlySection('view-leaf-selector');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    restoringScroll = false;   // the reader navigated: from now on the page position is theirs
+    saveNav();
   }
 
   function openLeafWorkspace(leafId, part = 'part1') {
@@ -297,7 +299,47 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (!navRestoreCall) restoringScroll = false;   // a real navigation ends the scroll restoration
+    saveNav();
   }
+
+  // ---- A reload (F5) keeps you on the same page: where you are is remembered for this tab ----
+  // (sessionStorage: survives a reload, gone when the tab is closed)
+  const NAV_KEY = 'cashew_nav';
+  const savedNav = (() => {
+    try { return JSON.parse(sessionStorage.getItem(NAV_KEY) || 'null'); } catch (_) { return null; }
+  })();
+  let navRestoreCall = false;   // true only while the page is being put back after a reload
+  let restoringScroll = !!(savedNav && savedNav.leaf);   // true until the reader moves the page themselves
+  let restoredScrollY = savedNav && savedNav.scroll > 0 ? savedNav.scroll : 0;
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (_) { /* ignore */ }
+
+  function saveNav() {
+    if (restoringScroll) return;   // do not overwrite the remembered position while it is being restored
+    try {
+      sessionStorage.setItem(NAV_KEY, JSON.stringify({
+        leaf: activeLeafId,
+        part: activeLeafPart,
+        scroll: Math.round(window.scrollY),
+      }));
+    } catch (_) { /* storage blocked: the page just starts at home after a reload */ }
+  }
+
+  /** Puts the page back at the remembered scroll position (the content may still be growing: called more than once). */
+  function applyRestoredScroll() {
+    if (restoringScroll && restoredScrollY > 0) window.scrollTo({ top: restoredScrollY, behavior: 'instant' });
+  }
+
+  ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach((name) => {
+    window.addEventListener(name, () => { restoringScroll = false; }, { passive: true, capture: true });
+  });
+  let navSaveTimer = 0;
+  window.addEventListener('scroll', () => {
+    clearTimeout(navSaveTimer);
+    navSaveTimer = setTimeout(saveNav, 150);
+  }, { passive: true });
+  window.addEventListener('pagehide', saveNav);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNav(); });
 
   // Home triggers
   if (navBtnSelector) {
@@ -478,6 +520,42 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // Ctrl+V with a picture in the clipboard: use it and diagnose at once.
+  // Pasting again replaces the current photo (and its result) with the new one.
+  document.addEventListener('paste', (e) => {
+    if (!diagnoseView || diagnoseView.getClientRects().length === 0) return;   // not on the diagnose page
+    if (overlayStack.length > 0) return;                                        // viewer / camera is open
+    const target = e.target;
+    if (target && (target.isContentEditable || /^(input|textarea|select)$/i.test(target.tagName)) && target !== fileInput) return;
+
+    const cd = e.clipboardData;
+    if (!cd) return;
+    let picture = null;
+    for (const item of cd.items || []) {
+      if (item.kind === 'file' && item.type.startsWith('image/')) { picture = item.getAsFile(); break; }
+    }
+    if (!picture && cd.files && cd.files.length) picture = [...cd.files].find(f => f.type.startsWith('image/')) || null;
+    if (!picture) return;   // text etc.: leave the paste alone
+
+    e.preventDefault();
+    const ext = ({ 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' })[picture.type] || 'png';
+    const stamp = new Date().toLocaleTimeString('vi-VN', { hour12: false }).replace(/:/g, '-');
+    const named = new File([picture], picture.name && picture.name !== 'image.png' ? picture.name : `anh-dan-${stamp}.${ext}`,
+      { type: picture.type, lastModified: Date.now() });
+
+    if (!ALLOWED_TYPES.includes(named.type.toLowerCase())) {
+      showToast('Vui lòng dán ảnh định dạng PNG, JPG hoặc WEBP.', 'error');
+      return;
+    }
+    if (named.size > 25 * 1024 * 1024) {
+      showToast('Dung lượng ảnh vượt quá 25MB.', 'error');
+      return;
+    }
+    setFile(named);
+    showToast('Đã dán ảnh, đang nhận diện...', 'info');
+    executePrediction(named);
+  });
+
   function handleSelectedFiles(files) {
     if (!files || files.length === 0) return;
 
@@ -503,6 +581,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function setFile(file) {
+    markHistoryCurrent(null);
     currentFile = file;
     diagnoseView.classList.remove('has-result');
     diagnoseView.classList.add('has-selection');
@@ -540,6 +619,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   btnClearSelection.addEventListener('click', () => {
+    markHistoryCurrent(null);
     resetFileSelection();
     diagnoseView.classList.remove('has-result');
     emptyStateView.classList.remove('hidden');
@@ -568,10 +648,13 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  let predictSeq = 0;   // only the newest request may show its answer
+
   async function executePrediction(file) {
     const formData = new FormData();
     formData.append('file', file);
 
+    const seq = ++predictSeq;
     setAnalyzingState(true);
 
     try {
@@ -587,18 +670,24 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const result = await response.json();
-      renderDiagnosisResult(result, currentPreviewUrl, file.name, formatBytes(file.size));
+      if (seq !== predictSeq) return;
+      const entry = await recordDiagnosis(file, file.name, formatBytes(file.size), result);
+      if (seq !== predictSeq) return;
+      renderDiagnosisResult(result, entry.url, file.name, formatBytes(file.size));
+      markHistoryCurrent(entry.id);
       showToast('Nhận diện hoàn tất!', 'success');
     } catch (err) {
+      if (seq !== predictSeq) return;
       console.error(err);
       showToast(`Lỗi: ${err.message}`, 'error');
       setStatus('Lỗi');
     } finally {
-      setAnalyzingState(false);
+      if (seq === predictSeq) setAnalyzingState(false);
     }
   }
 
   async function executeSamplePrediction(sampleName, sampleLabel) {
+    const seq = ++predictSeq;
     setAnalyzingState(true);
 
     try {
@@ -613,15 +702,21 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       const result = await response.json();
+      if (seq !== predictSeq) return;
       const sampleUrl = `/static/samples/${sampleName}?v=cashew`;
-      renderDiagnosisResult(result, sampleUrl, sampleName, 'Mẫu Lá Điều Project');
+      const sampleBlob = await fetch(sampleUrl).then(r => (r.ok ? r.blob() : null)).catch(() => null);
+      const entry = sampleBlob ? await recordDiagnosis(sampleBlob, sampleName, 'Mẫu Lá Điều Project', result) : null;
+      if (seq !== predictSeq) return;
+      renderDiagnosisResult(result, entry ? entry.url : sampleUrl, sampleName, 'Mẫu Lá Điều Project');
+      if (entry) markHistoryCurrent(entry.id);
       showToast(`Đã nhận diện: ${sampleLabel}`, 'success');
     } catch (err) {
+      if (seq !== predictSeq) return;
       console.error(err);
       showToast(`Lỗi: ${err.message}`, 'error');
       setStatus('Lỗi');
     } finally {
-      setAnalyzingState(false);
+      if (seq === predictSeq) setAnalyzingState(false);
     }
   }
 
@@ -695,7 +790,13 @@ document.addEventListener('DOMContentLoaded', () => {
     // 4. Primary Conclusion & Multi-Disease Mode
     const conclusion = result.conclusion;
     const conclusionCard = document.getElementById('conclusion-card');
-    conclusionDiseaseName.textContent = conclusion.label === 'not_cashew_leaf' ? 'Ảnh không phải lá điều' : conclusion.label_vn;
+    const foundDiseases = (result.diseases_detected || []).filter(d => d && d.label_vn);
+    conclusionDiseaseName.textContent = conclusion.label === 'not_cashew_leaf'
+      ? 'Ảnh không phải lá điều'
+      : (conclusion.is_multi_disease && foundDiseases.length >= 2
+        // "Bệnh A + Bệnh B (+ Bệnh C)": just the names, nothing about which one is the main one
+        ? foundDiseases.map(d => String(d.label_vn).split(' / ')[0]).join(' + ')
+        : conclusion.label_vn);
 
     // Only the name(s) of the disease found are shown. Scores stay out of the interface.
     const ind1Title = document.getElementById('indicator1-title');
@@ -1244,6 +1345,9 @@ document.addEventListener('DOMContentLoaded', () => {
             <span>Chiếm: <strong>${box.area_percent}% ảnh</strong></span>
           </div>
           <div class="lesion-card-bottom">
+            ${(box.conf_percent === null || box.conf_percent === undefined)
+              ? `<span class="lesion-conf-score" title="Vùng tìm theo màu sắc, chưa có điểm tin cậy"><i class="fa-solid fa-circle-question"></i> Vùng nghi ngờ (chưa chấm điểm)</span>`
+              : `<span class="lesion-conf-score"><i class="fa-solid fa-bullseye"></i> Độ tin cậy: <strong>${box.conf_percent}%</strong></span>`}
             <button type="button" class="btn-locate-lesion" title="Chỉ hiện vùng này trên ảnh (bấm lại để hiện tất cả)">
               <i class="fa-solid fa-crosshairs"></i> Chỉ xem vùng này
             </button>
@@ -1362,6 +1466,316 @@ document.addEventListener('DOMContentLoaded', () => {
       careGuideCard.classList.toggle('is-collapsed', collapsed);
       btnCareToggle.setAttribute('aria-expanded', String(!collapsed));
     });
+  }
+
+  // ================= HISTORY OF DIAGNOSED PHOTOS (kept for this browser tab only) =================
+  // Reloading the page keeps the list; closing the tab and coming back later starts clean:
+  // every record carries the id of the tab session (sessionStorage), and only that id is read back.
+
+  const HISTORY_MAX = 20;
+  const HISTORY_DB = 'cashew-session-history';
+  const HISTORY_TTL_MS = 24 * 60 * 60 * 1000;   // records of tabs that are long gone are swept away
+  const CURRENT_KEY = 'cashew_current_diagnosis';
+  const savedCurrentId = (() => { try { return sessionStorage.getItem(CURRENT_KEY); } catch (_) { return null; } })();
+  const historyRail = document.getElementById('history-rail');
+  const historyList = document.getElementById('history-list');
+  const historyItems = [];        // newest first: { id, sid, createdAt, name, sizeLabel, result, blob, thumb, url }
+  let historyCurrentId = null;    // the entry whose result is on screen
+  let historyDbPromise = null;
+
+  const historySid = (() => {
+    try {
+      let sid = sessionStorage.getItem('cashew_session');
+      if (!sid) {
+        sid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+        sessionStorage.setItem('cashew_session', sid);
+      }
+      return sid;
+    } catch (_) {
+      return `mem-${Date.now().toString(36)}`;
+    }
+  })();
+
+  function historyDb() {
+    if (!historyDbPromise) {
+      historyDbPromise = new Promise((resolve) => {
+        try {
+          const req = indexedDB.open(HISTORY_DB, 1);
+          req.onupgradeneeded = () => req.result.createObjectStore('diagnoses', { keyPath: 'id' });
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+          req.onblocked = () => resolve(null);
+        } catch (_) { resolve(null); }   // storage blocked (private mode...): the list lives in memory only
+      });
+    }
+    return historyDbPromise;
+  }
+
+  async function historyStore(mode, work) {
+    const db = await historyDb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction('diagnoses', mode);
+        const req = work(tx.objectStore('diagnoses'));
+        tx.oncomplete = () => resolve(req ? req.result : true);
+        tx.onerror = () => resolve(null);
+        tx.onabort = () => resolve(null);
+      } catch (_) { resolve(null); }
+    });
+  }
+
+  async function makeThumb(blob) {
+    try {
+      const bmp = await createImageBitmap(blob);
+      const k = Math.min(1, 160 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(bmp.width * k));
+      c.height = Math.max(1, Math.round(bmp.height * k));
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      if (bmp.close) bmp.close();
+      return c.toDataURL('image/jpeg', 0.72);
+    } catch (_) { return ''; }
+  }
+
+  function historyLabel(result) {
+    const c = (result && result.conclusion) || {};
+    if (c.ood_rejected || c.label === 'not_cashew_leaf') return 'Không phải lá điều';
+    if (c.abstain) return 'Cần kiểm tra thêm';
+    if (c.label === 'healthy') return 'Lá khỏe mạnh';
+    const found = (result.diseases_detected || []).map(d => d.short_name || String(d.label_vn || '').split(' / ')[0]).filter(Boolean);
+    return found.length ? found.join(' + ') : String(c.label_vn || 'Đã chẩn đoán').split(' / ')[0];
+  }
+
+  async function recordDiagnosis(blob, name, sizeLabel, result) {
+    const entry = {
+      id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      sid: historySid,
+      createdAt: Date.now(),
+      name, sizeLabel, result, blob,
+      thumb: await makeThumb(blob),
+      url: URL.createObjectURL(blob),
+    };
+    historyItems.unshift(entry);
+    while (historyItems.length > HISTORY_MAX) {
+      const old = historyItems.pop();
+      URL.revokeObjectURL(old.url);
+      historyStore('readwrite', st => st.delete(old.id));
+    }
+    const { url, ...record } = entry;
+    historyStore('readwrite', st => st.put(record));
+    renderHistory();
+    return entry;
+  }
+
+  function renderHistory() {
+    if (!historyRail || !historyList) return;
+    const has = historyItems.length > 0;
+    historyRail.classList.toggle('hidden', !has);
+    diagnoseView.classList.toggle('has-history', has);
+    historyList.innerHTML = '';
+    historyItems.forEach((entry) => {
+      const label = historyLabel(entry.result);   // tooltip / screen readers only: the list shows photos, no tags
+      const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'history-item';
+      btn.dataset.id = entry.id;
+      btn.title = `${entry.name} — ${label}`;
+      btn.setAttribute('aria-label', `${entry.name}: ${label}`);
+      btn.innerHTML = `
+        <span class="history-thumb">${entry.thumb
+          ? `<img src="${entry.thumb}" alt="" draggable="false">`
+          : '<i class="fa-regular fa-image"></i>'}</span>`;
+      btn.addEventListener('click', () => showHistoryEntry(entry.id));
+      li.appendChild(btn);
+      historyList.appendChild(li);
+    });
+    markHistoryCurrent(historyCurrentId);
+  }
+
+  /** Lights up the photo whose result is on screen (null = none). */
+  function markHistoryCurrent(id) {
+    historyCurrentId = id;
+    try {
+      if (id) sessionStorage.setItem(CURRENT_KEY, id); else sessionStorage.removeItem(CURRENT_KEY);
+    } catch (_) { /* storage blocked */ }
+    if (!historyList) return;
+    historyList.querySelectorAll('.history-item').forEach((btn) => {
+      const on = !!id && btn.dataset.id === id;
+      btn.classList.toggle('is-current', on);
+      if (on) {
+        btn.setAttribute('aria-current', 'true');
+        if (btn.scrollIntoView) btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      } else {
+        btn.removeAttribute('aria-current');
+      }
+    });
+  }
+
+  /** Shows an earlier result as it was: no upload and no new diagnosis. */
+  function showHistoryEntry(id) {
+    const entry = historyItems.find(e => e.id === id);
+    if (!entry) return;
+    predictSeq += 1;                 // an answer still on its way must not replace this one
+    setAnalyzingState(false);
+    resetFileSelection();
+    renderDiagnosisResult(entry.result, entry.url, entry.name, entry.sizeLabel);
+    markHistoryCurrent(entry.id);
+    setStatus('Đã chẩn đoán');
+  }
+
+  async function restoreHistory() {
+    const rows = await historyStore('readonly', st => st.getAll());
+    if (!rows) return;
+    const now = Date.now();
+    rows.filter(r => now - r.createdAt > HISTORY_TTL_MS).forEach(r => historyStore('readwrite', st => st.delete(r.id)));
+    const mine = rows.filter(r => r.sid === historySid && r.blob && r.result)
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, HISTORY_MAX);
+    const known = new Set(historyItems.map(e => e.id));
+    mine.filter(r => !known.has(r.id)).forEach((r) => {
+      historyItems.push({ ...r, url: URL.createObjectURL(r.blob) });
+    });
+    historyItems.sort((a, b) => b.createdAt - a.createdAt);
+    renderHistory();
+
+    // Reloaded while looking at a result: show it again (stored copy, no new diagnosis)
+    if (savedCurrentId && activeLeafId === 'cashew' && activeLeafPart === 'part2'
+        && historyItems.some(e => e.id === savedCurrentId)) {
+      showHistoryEntry(savedCurrentId);
+      requestAnimationFrame(() => { applyRestoredScroll(); setTimeout(applyRestoredScroll, 300); });
+    }
+  }
+  restoreHistory();
+
+  // ---------- Download the photo: without boxes (the original) or with the boxes drawn on ----------
+
+  const btnDownload = document.getElementById('btn-download');
+  const downloadMenu = document.getElementById('download-menu');
+  const btnDownloadBoxed = document.getElementById('btn-download-boxed');
+
+  function closeDownloadMenu() {
+    if (!downloadMenu) return;
+    downloadMenu.classList.add('hidden');
+    if (btnDownload) btnDownload.setAttribute('aria-expanded', 'false');
+  }
+
+  function saveBlob(blob, fileName) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  /** The photo at its own resolution with every suspected region drawn on it (same look as on screen). */
+  async function renderBoxedImage(entry) {
+    const meta = entry.result.image_meta || {};
+    const boxes = entry.result.boxes || [];
+    let bmp = await createImageBitmap(entry.blob);
+    // The server measures boxes in its own frame; if that frame is the unrotated one, use the same here
+    if (meta.width && (bmp.width !== meta.width || bmp.height !== meta.height)
+        && bmp.width === meta.height && bmp.height === meta.width) {
+      try {
+        const raw = await createImageBitmap(entry.blob, { imageOrientation: 'none' });
+        if (bmp.close) bmp.close();
+        bmp = raw;
+      } catch (_) { /* keep the upright bitmap */ }
+    }
+    const W = bmp.width, H = bmp.height;
+    const sx = W / (meta.width || W);
+    const sy = H / (meta.height || H);
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(bmp, 0, 0, W, H);
+    if (bmp.close) bmp.close();
+
+    const unit = Math.min(W, H);
+    const lineW = Math.max(3, Math.round(unit / 260));
+    const fontPx = Math.max(15, Math.round(unit / 48));
+    const hasSeveral = new Set(boxes.map(b => b.cls)).size > 1;
+    ctx.lineJoin = 'round';
+    ctx.textBaseline = 'middle';
+    ctx.font = `700 ${fontPx}px "Plus Jakarta Sans", Arial, sans-serif`;
+
+    boxes.forEach((box) => {
+      const [x1, y1, x2, y2] = box.xyxy;
+      const x = x1 * sx, y = y1 * sy, w = Math.max((x2 - x1) * sx, 2), h = Math.max((y2 - y1) * sy, 2);
+      const color = box.color_hex || '#ef4444';
+      ctx.globalAlpha = 0.15;
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, w, h);
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = lineW;
+      ctx.strokeStyle = color;
+      ctx.strokeRect(x, y, w, h);
+
+      const disease = (entry.result.diseases_detected || []).find(d => d.class_key === box.cls);
+      const text = hasSeveral ? `#${box.id} ${disease ? (disease.short_name || disease.label_vn) : box.label_vn}` : `#${box.id}`;
+      const padX = fontPx * 0.45;
+      const tagH = fontPx * 1.5;
+      const tagW = ctx.measureText(text).width + padX * 2;
+      const ty = y - tagH >= 0 ? y - tagH : y;
+      ctx.fillStyle = color;
+      ctx.fillRect(x, ty, tagW, tagH);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(text, x + padX, ty + tagH / 2);
+    });
+
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(b => (b ? resolve(b) : reject(new Error('toBlob failed'))), 'image/jpeg', 0.95);
+    });
+  }
+
+  async function downloadCurrent(kind) {
+    const entry = historyItems.find(e => e.id === historyCurrentId);
+    if (!entry) { showToast('Chưa có ảnh để tải xuống.', 'warning'); return; }
+    const base = (entry.name || 'anh-la-dieu').replace(/\.[^.]+$/, '') || 'anh-la-dieu';
+    try {
+      if (kind === 'plain') {
+        const typeExt = ((entry.blob.type || '').split('/')[1] || 'png').replace('jpeg', 'jpg');
+        const ext = (String(entry.name).match(/\.([a-z0-9]{2,5})$/i) || [null, typeExt])[1];
+        saveBlob(entry.blob, `${base}-khong-khung.${ext}`);
+      } else {
+        saveBlob(await renderBoxedImage(entry), `${base}-co-khung.jpg`);
+      }
+      showToast('Đã tải ảnh xuống.', 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('Không thể tạo ảnh để tải xuống. Vui lòng thử lại.', 'error');
+    }
+  }
+
+  if (btnDownload && downloadMenu) {
+    btnDownload.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const opening = downloadMenu.classList.contains('hidden');
+      if (opening && btnDownloadBoxed) {
+        const entry = historyItems.find(x => x.id === historyCurrentId);
+        const noBoxes = !entry || !(entry.result.boxes || []).length;
+        btnDownloadBoxed.disabled = noBoxes;
+        const hint = btnDownloadBoxed.querySelector('small');
+        if (hint) hint.textContent = noBoxes ? 'Ảnh này không có vùng khoanh' : 'Đánh dấu các vùng nghi bệnh';
+      }
+      downloadMenu.classList.toggle('hidden', !opening);
+      btnDownload.setAttribute('aria-expanded', String(opening));
+    });
+    downloadMenu.addEventListener('click', (e) => {
+      const item = e.target.closest('[data-download]');
+      if (!item || item.disabled) return;
+      closeDownloadMenu();
+      downloadCurrent(item.dataset.download);
+    });
+    document.addEventListener('click', (e) => {
+      if (!downloadMenu.classList.contains('hidden') && !e.target.closest('#download-wrap')) closeDownloadMenu();
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDownloadMenu(); });
   }
 
   // ================= 4. FULL-SCREEN LAYERS: HISTORY, VIEWER, CAMERA =================
@@ -1906,5 +2320,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+  }
+
+  // ================= RESTORE THE PAGE AFTER A RELOAD (F5) =================
+  if (savedNav && savedNav.leaf && LEAF_META[savedNav.leaf]) {
+    navRestoreCall = true;
+    openLeafWorkspace(savedNav.leaf, savedNav.part === 'part2' ? 'part2' : 'part1');
+    navRestoreCall = false;
+    // images and the wiki are still loading: put the scroll position back a few times
+    requestAnimationFrame(() => {
+      applyRestoredScroll();
+      setTimeout(applyRestoredScroll, 250);
+      window.addEventListener('load', () => { applyRestoredScroll(); setTimeout(applyRestoredScroll, 300); }, { once: true });
+      if (document.readyState === 'complete') setTimeout(applyRestoredScroll, 300);
+    });
   }
 });
