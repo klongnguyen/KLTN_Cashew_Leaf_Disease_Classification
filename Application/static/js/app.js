@@ -143,7 +143,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentFile = null;
   let currentPreviewUrl = null;
   let activeLeafId = null;
-  let activeLeafPart = 'part1'; // 'part1' (Bách khoa) hoặc 'part2' (Khoanh vùng & Nhận diện)
+  let activeLeafPart = 'part1'; // 'part1' (Nhận diện bệnh) hoặc 'part2' (Bách khoa)
   let lastDiagnosisResult = null;
   let currentLesionFilter = 'all';
   let isBboxVisible = true;
@@ -266,28 +266,28 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Update the Part 1 & Part 2 button labels for the selected leaf
     if (navWikiLabel) {
-      navWikiLabel.textContent = `Phần 1: Bách Khoa ${meta.shortName}`;
+      navWikiLabel.textContent = `Phần 2: Bách Khoa ${meta.shortName}`;
     }
     if (navDiagnoseLabel) {
-      navDiagnoseLabel.textContent = `Phần 2: Khoanh Vùng & Nhận Diện`;
+      navDiagnoseLabel.textContent = `Phần 1: Nhận Diện Bệnh`;
     }
 
     // Highlight active part tab inside the selected leaf workspace
     if (navBtnWiki && navBtnDiagnose) {
-      navBtnWiki.classList.toggle('active', part === 'part1');
-      navBtnDiagnose.classList.toggle('active', part === 'part2');
+      navBtnWiki.classList.toggle('active', part === 'part2');
+      navBtnDiagnose.classList.toggle('active', part === 'part1');
     }
 
     if (leafId === 'cashew') {
-      if (part === 'part1') {
+      if (part === 'part2') {
         showOnlySection('view-wiki');
       } else {
         showOnlySection('view-diagnose');
       }
     } else {
-      const partName = part === 'part1'
-        ? `Phần 1: Bách Khoa ${meta.shortName}`
-        : `Phần 2: Khoanh Vùng & Nhận Diện (${meta.shortName})`;
+      const partName = part === 'part2'
+        ? `Phần 2: Bách Khoa ${meta.shortName}`
+        : `Phần 1: Nhận Diện Bệnh (${meta.shortName})`;
 
       if (underDevLeafLabel) {
         underDevLeafLabel.textContent = `Đã chọn: ${meta.fullName} — ${partName}`;
@@ -377,24 +377,24 @@ document.addEventListener('DOMContentLoaded', () => {
   // Part 1 & Part 2 buttons inside Selected Leaf Workspace Bar
   if (navBtnWiki) {
     navBtnWiki.addEventListener('click', () => {
-      openLeafWorkspace(activeLeafId || 'cashew', 'part1');
+      openLeafWorkspace(activeLeafId || 'cashew', 'part2');
     });
   }
   if (navBtnDiagnose) {
     navBtnDiagnose.addEventListener('click', () => {
-      openLeafWorkspace(activeLeafId || 'cashew', 'part2');
+      openLeafWorkspace(activeLeafId || 'cashew', 'part1');
     });
   }
 
   // Internal buttons inside Cashew Wiki to jump to Part 2
   if (btnSidebarToDiagnose) {
-    btnSidebarToDiagnose.addEventListener('click', () => openLeafWorkspace('cashew', 'part2'));
+    btnSidebarToDiagnose.addEventListener('click', () => openLeafWorkspace('cashew', 'part1'));
   }
   if (btnTopToDiagnose) {
-    btnTopToDiagnose.addEventListener('click', () => openLeafWorkspace('cashew', 'part2'));
+    btnTopToDiagnose.addEventListener('click', () => openLeafWorkspace('cashew', 'part1'));
   }
   if (btnBottomToDiagnose) {
-    btnBottomToDiagnose.addEventListener('click', () => openLeafWorkspace('cashew', 'part2'));
+    btnBottomToDiagnose.addEventListener('click', () => openLeafWorkspace('cashew', 'part1'));
   }
 
   // Button on Under-Development page to switch to Cashew Leaf
@@ -1641,7 +1641,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderHistory();
 
     // Reloaded while looking at a result: show it again (stored copy, no new diagnosis)
-    if (savedCurrentId && activeLeafId === 'cashew' && activeLeafPart === 'part2'
+    if (savedCurrentId && activeLeafId === 'cashew' && activeLeafPart === 'part1'
         && historyItems.some(e => e.id === savedCurrentId)) {
       showHistoryEntry(savedCurrentId);
       requestAnimationFrame(() => { applyRestoredScroll(); setTimeout(applyRestoredScroll, 300); });

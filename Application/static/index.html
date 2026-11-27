@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=20261111_20">
+  <link rel="stylesheet" href="/static/css/style.css?v=20261111_21">
 </head>
 
 <body>
@@ -67,7 +67,7 @@
 
             <p class="hero-desc-quote">
               Vui lòng chọn một loại lá cây trồng bên dưới để mở các chức năng tương ứng gồm<br>
-              <strong>Phần 1: Bách Khoa Toàn Thư</strong> cùng với <strong>Phần 2: Khoanh Vùng &amp; Nhận Diện Bệnh.</strong>
+              <strong>Phần 1: Nhận Diện Bệnh</strong> cùng với <strong>Phần 2: Bách Khoa Toàn Thư.</strong>
             </p>
           </div>
 
@@ -185,13 +185,13 @@
     <div class="leaf-workspace-bar hidden" id="leaf-workspace-bar">
       <!-- 2 nút chọn chức năng Phần 1 & Phần 2 nằm chính giữa khoảng trống -->
       <div class="workspace-bar-tabs" role="tablist" aria-label="Chức năng của loại lá đã chọn">
-        <button type="button" class="nav-tab active" id="nav-btn-wiki">
-          <i class="fa-solid fa-book-atlas"></i>
-          <span id="nav-wiki-label">Phần 1: Bách Khoa Lá Điều</span>
-        </button>
-        <button type="button" class="nav-tab" id="nav-btn-diagnose">
+        <button type="button" class="nav-tab active" id="nav-btn-diagnose">
           <i class="fa-solid fa-crosshairs"></i>
-          <span id="nav-diagnose-label">Phần 2: Khoanh Vùng &amp; Nhận Diện</span>
+          <span id="nav-diagnose-label">Phần 1: Nhận Diện Bệnh</span>
+        </button>
+        <button type="button" class="nav-tab" id="nav-btn-wiki">
+          <i class="fa-solid fa-book-atlas"></i>
+          <span id="nav-wiki-label">Phần 2: Bách Khoa Lá Điều</span>
         </button>
       </div>
     </div>
@@ -1245,7 +1245,7 @@
   <!-- Main JavaScript Application Logic -->
   <!-- API base URL: empty = same origin (local run). The Vercel build overwrites this file. -->
   <script src="/static/config.js"></script>
-  <script src="/static/js/app.js?v=20261111_20"></script>
+  <script src="/static/js/app.js?v=20261111_21"></script>
 </body>
 
 </html>
