@@ -3551,3 +3551,24 @@ img, video { max-width: 100%; }
 .download-menu button span { display: flex; flex-direction: column; gap: 0.05rem; }
 .download-menu strong { font-size: 0.82rem; }
 .download-menu small { font-size: 0.72rem; color: var(--text-muted); }
+
+/* ---- Scope note: only 3 diseases are known; other diseases need an expert ---- */
+.scope-note {
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  margin-top: 0.9rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+.scope-note.hidden { display: none; }
+.scope-note-icon { margin-top: 0.15rem; color: #2563eb; flex: none; }
+.scope-note-title { display: block; font-weight: 700; margin-bottom: 0.15rem; }
+.scope-note-text { margin: 0; }
+.scope-note.is-warn { border-color: #fcd34d; background: #fffbeb; color: #78350f; }
+.scope-note.is-warn .scope-note-icon { color: #d97706; }

@@ -776,7 +776,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 2b. Only a critical engine warning (fallback model in use) is shown;
     //     the only input-quality note left is the image-size warning.
-    renderInputWarnings(result);
 
     // 3. Render Lesion Filter Toolbar
     renderFilterChips(result.diseases_detected || [], result.total_lesion_boxes || 0, result.boxes || []);
@@ -834,6 +833,8 @@ document.addEventListener('DOMContentLoaded', () => {
         conclusionModeTag.className = 'badge-conclusion-tag';
       }
     }
+
+    renderScopeNote(result);
 
     diseaseIconBox.style.color = conclusion.color_hex;
     diseaseIconBox.style.borderColor = conclusion.color_hex;
@@ -1212,39 +1213,6 @@ document.addEventListener('DOMContentLoaded', () => {
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  function renderInputWarnings(result) {
-    const card = document.getElementById('conclusion-card');
-    if (!card) return;
-    let box = document.getElementById('input-warning-box');
-    if (!box) {
-      box = document.createElement('div');
-      box.id = 'input-warning-box';
-      box.className = 'input-warning-box';
-    }
-    // Keep warnings beside the action, without displacing the main answer.
-    const signs = document.getElementById('signs-details');
-    if (box.parentNode !== card) card.insertBefore(box, signs);
-    const items = [];
-    const engineWarning = userText(result.model_meta && result.model_meta.engine_warning);
-    if (engineWarning) items.push({ icon: 'fa-server', text: engineWarning, strong: true });
-    const sizeWarnings = (result.quality && result.quality.warnings) || [];
-    if (sizeWarnings.length) items.push({ icon: 'fa-camera', text: 'Ảnh khá nhỏ, có thể bỏ sót vết bệnh. Hãy chụp cận cảnh rõ hơn nếu cần.', strong: false });
-    const gateWarning = result.ood_gate && result.ood_gate.warning;
-    if (gateWarning && !result.conclusion.ood_rejected) {
-      items.push({ icon: 'fa-image', text: 'Ảnh khác với ảnh thường gặp; hãy kiểm tra lại kết quả hoặc chụp ảnh khác.', strong: false });
-    }
-    if (items.length === 0) {
-      box.classList.add('hidden');
-      box.innerHTML = '';
-      return;
-    }
-    box.classList.remove('hidden');
-    box.innerHTML = `
-      <div class="input-warning-title"><i class="fa-solid fa-triangle-exclamation"></i> ${engineWarning ? 'Cảnh báo hệ thống' : 'Lưu ý về kết quả'}</div>
-      <ul>${items.map(i => `<li class="${i.strong ? 'is-strong' : ''}"><i class="fa-solid ${i.icon}"></i> ${escapeHtml(i.text)}</li>`).join('')}</ul>
-    `;
-  }
-
   /**
    * Signs shown under the answer. Every disease found on the leaf gets its own
    * description (what its lesions look like), never one generic sentence.
@@ -1271,6 +1239,25 @@ document.addEventListener('DOMContentLoaded', () => {
       items,
       text: items.length ? '' : 'Chưa đủ chắc chắn để kết luận. Hãy chụp lại ảnh rõ hơn hoặc hỏi cán bộ chuyên môn.',
     };
+  }
+
+  /**
+   * The model only knows 3 diseases (thán thư, sâu vẽ bùa, rỉ sắt đỏ). When it is not sure
+   * ("cần kiểm tra thêm"), say plainly that the leaf may carry a disease outside that list.
+   */
+  function renderScopeNote(result) {
+    const box = document.getElementById('scope-note');
+    if (!box) return;
+    const c = result.conclusion || {};
+    if (!c.abstain || c.ood_rejected || c.label === 'not_cashew_leaf') {
+      box.classList.add('hidden');
+      return;
+    }
+    document.getElementById('scope-note-title').textContent = 'Có thể là bệnh ngoài phạm vi của hệ thống';
+    document.getElementById('scope-note-text').textContent =
+      'Hệ thống chỉ nhận diện 3 bệnh: thán thư, sâu vẽ bùa, rỉ sắt đỏ. Nếu lá của bạn có vết không giống các dấu hiệu trên, '
+      + 'rất có thể đó là một bệnh khác mà hệ thống chưa biết. Hãy mang mẫu lá đến cán bộ khuyến nông hoặc trạm bảo vệ thực vật để được kiểm tra.';
+    box.classList.remove('hidden');
   }
 
   function renderSigns({ lead = '', items = [], text = '' }) {

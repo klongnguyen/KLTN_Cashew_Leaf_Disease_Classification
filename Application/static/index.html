@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=20261111_21">
+  <link rel="stylesheet" href="/static/css/style.css?v=20261111_23">
 </head>
 
 <body>
@@ -963,6 +963,15 @@
                       <div class="advisory-text" id="conclusion-advisory-text"></div>
                     </div>
                   </details>
+
+                  <!-- Scope note: the system only knows 3 diseases; says so, and warns when the result may be outside them. -->
+                  <div class="scope-note is-warn hidden" id="scope-note" role="note">
+                    <i class="fa-solid fa-triangle-exclamation scope-note-icon" aria-hidden="true"></i>
+                    <div class="scope-note-body">
+                      <strong class="scope-note-title" id="scope-note-title"></strong>
+                      <p class="scope-note-text" id="scope-note-text"></p>
+                    </div>
+                  </div>
                 </div>
 
                 <!-- Care guide: always visible, fills the column under the conclusion. -->
@@ -1245,7 +1254,7 @@
   <!-- Main JavaScript Application Logic -->
   <!-- API base URL: empty = same origin (local run). The Vercel build overwrites this file. -->
   <script src="/static/config.js"></script>
-  <script src="/static/js/app.js?v=20261111_21"></script>
+  <script src="/static/js/app.js?v=20261111_23"></script>
 </body>
 
 </html>
