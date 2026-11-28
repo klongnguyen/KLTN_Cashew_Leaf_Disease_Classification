@@ -982,8 +982,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const padX = 5 * k;
     const svgNS = 'http://www.w3.org/2000/svg';
     const hasSeveralDiseases = new Set(boxes.map(box => box.cls)).size > 1;
+    const boxRects = boxes.map(b => ({ x: b.xyxy[0], y: b.xyxy[1], w: Math.max(b.xyxy[2] - b.xyxy[0], 2 * k), h: Math.max(b.xyxy[3] - b.xyxy[1], 2 * k) }));
+    const placedTags = [];   // labels already placed: later labels step aside instead of covering them
+    const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
-    boxes.forEach(box => {
+    boxes.forEach((box, boxIndex) => {
       const [x1, y1, x2, y2] = box.xyxy;
       const bw = Math.max(x2 - x1, 2 * k);
       const bh = Math.max(y2 - y1, 2 * k);
@@ -1019,7 +1022,14 @@ document.addEventListener('DOMContentLoaded', () => {
       tagBg.setAttribute('height', tagH);
       tagBg.setAttribute('fill', box.color_hex);
 
+      const leader = document.createElementNS(svgNS, 'line');
+      leader.setAttribute('class', 'lesion-tag-leader');
+      leader.setAttribute('stroke', box.color_hex);
+      leader.setAttribute('stroke-width', 1.5 * k);
+      leader.style.display = 'none';
+
       g.appendChild(rect);
+      g.appendChild(leader);
       g.appendChild(tagBg);
       g.appendChild(text);
       svg.appendChild(g);
@@ -1029,19 +1039,39 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!textLen) textLen = text.textContent.length * 6.2 * k;
       const tagW = Math.min(textLen + padX * 2, frameW);
 
-      // Keep the tag inside the image: above the box if room, else inside it
-      const tagX = Math.max(0, Math.min(x1, frameW - tagW));
-      const tagY = y1 >= tagH ? y1 - tagH : Math.min(y1, frameH - tagH);
+      // Every region keeps its label. Above the box if there is room; in a crowded spot the label
+      // moves up/down/sideways to a free place (joined to its box by a thin line when set apart).
+      const clampX = (v) => Math.max(0, Math.min(v, frameW - tagW));
+      const cands = [];
+      for (let step = 0; step <= 8; step++) {
+        const up = y1 - tagH * (1 + step), down = y1 + bh + tagH * step;
+        for (const cx of [clampX(x1), clampX(x1 + bw - tagW)]) cands.push({ x: cx, y: up }, { x: cx, y: down });
+      }
+      const tagRect = (c) => ({ x: c.x, y: c.y, w: tagW, h: tagH });
+      const insideImage = (c) => c.y >= 0 && c.y + tagH <= frameH;
+      const freeOfTags = (c) => !placedTags.some(t => hit(tagRect(c), t));
+      const freeOfBoxes = (c) => !boxRects.some((r, j) => j !== boxIndex
+        && hit(tagRect(c), { x: r.x - k, y: r.y - k, w: r.w + 2 * k, h: r.h + 2 * k }));
+      const pos = cands.find(c => insideImage(c) && freeOfTags(c) && freeOfBoxes(c))
+        || cands.find(c => insideImage(c) && freeOfTags(c))
+        || { x: clampX(x1), y: y1 >= tagH ? y1 - tagH : Math.min(y1, frameH - tagH) };
+      placedTags.push(tagRect(pos));
 
-      tagBg.setAttribute('x', tagX);
-      tagBg.setAttribute('y', tagY);
+      tagBg.setAttribute('x', pos.x);
+      tagBg.setAttribute('y', pos.y);
       tagBg.setAttribute('width', tagW);
-      text.setAttribute('x', tagX + padX);
-      text.setAttribute('y', tagY + tagH / 2);
+      text.setAttribute('x', pos.x + padX);
+      text.setAttribute('y', pos.y + tagH / 2);
 
-      const showTag = boxes.length <= 12 || overlayState.focusedId === box.id;
-      tagBg.style.display = showTag ? '' : 'none';
-      text.style.display = showTag ? '' : 'none';
+      const adjacent = Math.abs(pos.y - (y1 - tagH)) < 0.5 * k || Math.abs(pos.y - (y1 + bh)) < 0.5 * k;
+      if (!adjacent) {
+        const cx = x1 + bw / 2;
+        leader.setAttribute('x1', Math.max(pos.x, Math.min(cx, pos.x + tagW)));
+        leader.setAttribute('y1', pos.y < y1 ? pos.y + tagH : pos.y);
+        leader.setAttribute('x2', cx);
+        leader.setAttribute('y2', y1 + bh / 2);
+        leader.style.display = '';
+      }
 
       if (overlayState.focusedId === box.id) g.classList.add('is-focused');
 
