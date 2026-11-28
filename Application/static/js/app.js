@@ -1686,14 +1686,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const unit = Math.min(W, H);
     const lineW = Math.max(3, Math.round(unit / 260));
     const fontPx = Math.max(15, Math.round(unit / 48));
-    const hasSeveral = new Set(boxes.map(b => b.cls)).size > 1;
     ctx.lineJoin = 'round';
     ctx.textBaseline = 'middle';
     ctx.font = `700 ${fontPx}px "Plus Jakarta Sans", Arial, sans-serif`;
-
-    boxes.forEach((box) => {
+    const rects = boxes.map(box => {
       const [x1, y1, x2, y2] = box.xyxy;
-      const x = x1 * sx, y = y1 * sy, w = Math.max((x2 - x1) * sx, 2), h = Math.max((y2 - y1) * sy, 2);
+      return { x: x1 * sx, y: y1 * sy, w: Math.max((x2 - x1) * sx, 2), h: Math.max((y2 - y1) * sy, 2) };
+    });
+    // 1. every region outline first, so a label is never drawn under a later outline
+    boxes.forEach((box, i) => {
+      const { x, y, w, h } = rects[i];
       const color = box.color_hex || '#ef4444';
       ctx.globalAlpha = 0.15;
       ctx.fillStyle = color;
@@ -1702,17 +1704,50 @@ document.addEventListener('DOMContentLoaded', () => {
       ctx.lineWidth = lineW;
       ctx.strokeStyle = color;
       ctx.strokeRect(x, y, w, h);
+    });
 
+    // 2. a label (number + disease name) on every region; close regions get labels that do not
+    //    hide each other or other regions, joined to their region by a thin line when set apart
+    const placedTags = [];
+    const hit = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    const padX = fontPx * 0.45;
+    const tagH = fontPx * 1.5;
+    boxes.forEach((box, i) => {
+      const { x, y, w, h } = rects[i];
+      const color = box.color_hex || '#ef4444';
       const disease = (entry.result.diseases_detected || []).find(d => d.class_key === box.cls);
-      const text = hasSeveral ? `#${box.id} ${disease ? (disease.short_name || disease.label_vn) : box.label_vn}` : `#${box.id}`;
-      const padX = fontPx * 0.45;
-      const tagH = fontPx * 1.5;
+      const name = (disease && disease.short_name) || String(box.label_vn || '').split(' / ')[0];
+      const text = name ? `#${box.id} ${name}` : `#${box.id}`;
       const tagW = ctx.measureText(text).width + padX * 2;
-      const ty = y - tagH >= 0 ? y - tagH : y;
+      const clampX = (v) => Math.max(0, Math.min(v, W - tagW));
+      const cands = [];
+      for (let k = 0; k <= 8; k++) {
+        const up = y - tagH * (1 + k), down = y + h + tagH * k;
+        for (const cx of [clampX(x), clampX(x + w - tagW), clampX(x + w + 4), clampX(x - tagW - 4)]) {
+          cands.push({ x: cx, y: up }, { x: cx, y: down });
+        }
+      }
+      const inside = (c) => c.y >= 0 && c.y + tagH <= H;
+      const rect = (c) => ({ x: c.x, y: c.y, w: tagW, h: tagH });
+      const freeOfTags = (c) => !placedTags.some(t => hit(rect(c), t));
+      const freeOfBoxes = (c) => !rects.some((r, j) => j !== i && hit(rect(c), { x: r.x - lineW, y: r.y - lineW, w: r.w + 2 * lineW, h: r.h + 2 * lineW }));
+      let pos = cands.find(c => inside(c) && freeOfTags(c) && freeOfBoxes(c))
+        || cands.find(c => inside(c) && freeOfTags(c))
+        || { x: clampX(x), y: Math.max(0, Math.min(y - tagH, H - tagH)) };
+      placedTags.push(rect(pos));
+      const adjacent = Math.abs(pos.y - (y - tagH)) < 1 || Math.abs(pos.y - (y + h)) < 1;
+      if (!adjacent) {
+        ctx.beginPath();
+        ctx.lineWidth = Math.max(1.5, lineW / 2);
+        ctx.strokeStyle = color;
+        ctx.moveTo(pos.x + Math.min(tagW, Math.max(0, x + w / 2 - pos.x)), pos.y + (pos.y < y ? tagH : 0));
+        ctx.lineTo(x + w / 2, y + h / 2);
+        ctx.stroke();
+      }
       ctx.fillStyle = color;
-      ctx.fillRect(x, ty, tagW, tagH);
+      ctx.fillRect(pos.x, pos.y, tagW, tagH);
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(text, x + padX, ty + tagH / 2);
+      ctx.fillText(text, pos.x + padX, pos.y + tagH / 2);
     });
 
     return new Promise((resolve, reject) => {
