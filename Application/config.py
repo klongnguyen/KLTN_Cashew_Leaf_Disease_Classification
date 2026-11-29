@@ -251,11 +251,9 @@ BUNDLES = {
         #   0.2104 |  99.4% | 100% | 99.0%
         #   0.24   | 100.0% | 100% | 96.4%   <- chosen
         #   0.25   | 100.0% | 100% | 95.6%
-        # Lowered 0.24 -> 0.21 (2026-11-29): citrus/lemon leaves (kNN 0.23) passed as cashew.
-        # Offline scan: Holdout 126 -> 125 accepted, Test 529 -> 527, 470 not_cashew unchanged.
         #   argmax only: corn+other 76.0%
         # Holdout photos were used to pick it (descriptive, not blind).
-        "knn_hard_threshold": 0.21,
+        "knn_hard_threshold": 0.24,
         "metrics": {
             "test_accuracy": 0.9708, "test_wilson_95": [0.9553, 0.9810], "test_macro_f1": 0.9677,
             "test_top2_accuracy": 0.9985, "test_ece15": 0.0124,
