@@ -40,6 +40,12 @@ vercel deploy --prod --yes --name cashew-leaf-diagnosis
 
 Sửa giao diện (`Application/static`) → chạy lại hai lệnh trên.
 
+## Chạy bằng máy cá nhân (khi không dùng Modal)
+
+Nếu Modal bị vô hiệu hóa (hết tín dụng), chạy `start_public.bat` ở thư mục gốc: nó bật server (cổng 8080), mở Cloudflare Tunnel,
+lấy địa chỉ `*.trycloudflare.com` mới rồi tự deploy giao diện lên Vercel trỏ vào địa chỉ đó. Máy phải bật và hai cửa sổ
+"Cashew server" / "Cashew tunnel" phải còn mở. Mỗi lần chạy lại, địa chỉ đổi nên Vercel được deploy lại.
+
 ## Lưu ý
 
 - Gói Starter của Modal: chưa thêm thẻ chỉ có 1 USD; thêm thẻ để có 30 USD/tháng và đặt *spending limit* ở Settings → Billing.
