@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=20261111_26">
+  <link rel="stylesheet" href="/static/css/style.css?v=20261111_29">
 </head>
 
 <body>
@@ -1059,7 +1059,7 @@
               </div>
             </div>
 
-            <p class="photo-guide" id="photo-guide"><i class="fa-solid fa-camera"></i> Chọn ảnh rõ, đủ sáng và để lá chiếm phần lớn khung hình.</p>
+            <p class="photo-guide" id="photo-guide"><i class="fa-solid fa-camera"></i> Chọn ảnh rõ, đủ sáng và để lá chiếm phần lớn khung hình. <button type="button" class="link-btn" id="btn-open-tips">Xem hướng dẫn chụp ảnh</button></p>
 
             <!-- Drag and Drop Zone -->
             <div class="dropzone-box" id="dropzone-box">
@@ -1184,6 +1184,29 @@
     </div>
   </div>
 
+  <!-- Photo tips: shown once per visit before the first upload; can be reopened from the upload card -->
+  <div class="tips-overlay hidden" id="tips-modal" role="dialog" aria-modal="true" aria-labelledby="tips-title">
+    <div class="tips-card">
+      <div class="tips-head">
+        <span class="tips-head-icon"><i class="fa-solid fa-camera"></i></span>
+        <h3 id="tips-title">Hướng dẫn chụp ảnh lá điều</h3>
+        <button type="button" class="tips-close" id="btn-tips-close" aria-label="Đóng hướng dẫn"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="tips-body">
+        <ol class="tips-list">
+          <li><i class="fa-solid fa-sun"></i><div><strong>Đủ sáng, không ngược sáng</strong><span>Chụp ngoài trời lúc có ánh sáng tự nhiên. Tránh bóng đổ lên lá, nắng gắt gây lóa và không bật đèn flash sát lá.</span></div></li>
+          <li><i class="fa-solid fa-bullseye"></i><div><strong>Lấy nét vào vết bệnh</strong><span>Chạm vào màn hình tại vùng bệnh để lấy nét, giữ máy thật chắc. Ảnh mờ hoặc rung sẽ làm kết quả kém tin cậy.</span></div></li>
+          <li><i class="fa-solid fa-expand"></i><div><strong>Lá chiếm phần lớn khung hình</strong><span>Đứng cách khoảng 20–30 cm sao cho thấy rõ cả chiếc lá và các vết bệnh. Không chụp quá xa, không zoom kỹ thuật số.</span></div></li>
+          <li><i class="fa-solid fa-image"></i><div><strong>Dùng ảnh gốc</strong><span>Không dùng ảnh chụp lại màn hình, ảnh đã chỉnh màu, lọc màu hoặc nén nhỏ. Ảnh gốc từ camera cho kết quả tốt nhất.</span></div></li>
+        </ol>
+      </div>
+      <div class="tips-foot">
+        <label class="tips-remember"><input type="checkbox" id="tips-dont-show"> Không hiện lại lần sau</label>
+        <button type="button" class="btn-primary-action tips-ok" id="btn-tips-ok"><i class="fa-solid fa-check"></i> Đã hiểu, bắt đầu</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Camera: live preview -> capture -> review -> use photo -->
   <div class="camera-overlay hidden" id="camera-modal" role="dialog" aria-modal="true" aria-labelledby="camera-title">
     <div class="viewer-bar">
@@ -1255,7 +1278,7 @@
   <!-- Main JavaScript Application Logic -->
   <!-- API base URL: empty = same origin (local run). The Vercel build overwrites this file. -->
   <script src="/static/config.js"></script>
-  <script src="/static/js/app.js?v=20261111_27"></script>
+  <script src="/static/js/app.js?v=20261111_29"></script>
 </body>
 
 </html>

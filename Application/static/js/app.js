@@ -283,6 +283,7 @@ document.addEventListener('DOMContentLoaded', () => {
         showOnlySection('view-wiki');
       } else {
         showOnlySection('view-diagnose');
+        if (!navRestoreCall && typeof window.maybeShowPhotoTips === 'function') window.maybeShowPhotoTips();
       }
     } else {
       const partName = part === 'part2'
@@ -747,6 +748,41 @@ document.addEventListener('DOMContentLoaded', () => {
   // picked a photo it is usually awake. While the user is active the page pings every 4 minutes to keep
   // it awake (the server sleeps after 5 minutes of silence); it stops pinging once the user has been
   // idle for 15 minutes or the tab is hidden, so an abandoned tab never keeps the server running.
+  // ---------- Photo tips popup: opened when the cashew "Nhận diện bệnh" page is shown, once per visit
+  // (and not at all after "Không hiện lại"). Also reopened by the link in the upload card. ----------
+  (function photoTips() {
+    const modal = document.getElementById('tips-modal');
+    if (!modal) return;
+    const okBtn = document.getElementById('btn-tips-ok');
+    const dontShow = document.getElementById('tips-dont-show');
+    const KEY = 'cashew_photo_tips';
+    const read = (area) => { try { return window[area].getItem(KEY) === '1'; } catch (_) { return false; } };
+    const write = (area) => { try { window[area].setItem(KEY, '1'); } catch (_) { /* private mode */ } };
+    let lastFocus = null;
+
+    function open() {
+      lastFocus = document.activeElement;
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      if (okBtn) okBtn.focus();
+    }
+    function close() {
+      modal.classList.add('hidden');
+      document.body.style.overflow = '';
+      write('sessionStorage');
+      if (dontShow && dontShow.checked) write('localStorage');
+      if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (_) { /* element gone */ } }
+    }
+
+    ['btn-tips-ok', 'btn-tips-close'].forEach((id) => { const b = document.getElementById(id); if (b) b.addEventListener('click', close); });
+    modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) close(); });
+    const reopen = document.getElementById('btn-open-tips');
+    if (reopen) reopen.addEventListener('click', open);
+
+    window.maybeShowPhotoTips = () => { if (!read('localStorage') && !read('sessionStorage')) open(); };
+  })();
+
   (function keepServerAwake() {
     const base = window.CASHEW_API_BASE || '';
     let lastActive = Date.now();
