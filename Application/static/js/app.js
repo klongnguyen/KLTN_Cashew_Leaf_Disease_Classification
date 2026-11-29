@@ -777,9 +777,9 @@ document.addEventListener('DOMContentLoaded', () => {
     ['btn-tips-ok', 'btn-tips-close'].forEach((id) => { const b = document.getElementById(id); if (b) b.addEventListener('click', close); });
     modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) close(); });
-    const reopen = document.getElementById('btn-open-tips');
-    if (reopen) reopen.addEventListener('click', open);
+    ['btn-open-tips', 'btn-guide-open-tips'].forEach((id) => { const b = document.getElementById(id); if (b) b.addEventListener('click', open); });
 
+    window.openPhotoTips = open;
     window.maybeShowPhotoTips = () => { if (!read('localStorage') && !read('sessionStorage')) open(); };
   })();
 
@@ -1494,11 +1494,34 @@ document.addEventListener('DOMContentLoaded', () => {
       const actions = planActions.length > 0
         ? planActions
         : ['Duy trì vệ sinh thông thoáng vườn điều và theo dõi định kỳ.'];
-      actions.forEach(action => {
-        const li = document.createElement('li');
-        li.textContent = action;
-        guideUrgentList.appendChild(li);
-      });
+      // Retake: the same photo tips as the popup (one source: the popup's own list).
+      const tips = mode === 'retake'
+        ? Array.from(document.querySelectorAll('#tips-modal .tips-list li')).map(li => ({
+            title: (li.querySelector('strong') || {}).textContent || '',
+            text: (li.querySelector('span') || {}).textContent || '',
+          })).filter(t => t.title)
+        : [];
+      if (tips.length) {
+        const first = document.createElement('li');
+        first.textContent = 'Đảm bảo đối tượng chụp là lá cây điều.';
+        guideUrgentList.appendChild(first);
+        tips.forEach(t => {
+          const li = document.createElement('li');
+          const strong = document.createElement('strong');
+          strong.textContent = t.title + '. ';
+          li.appendChild(strong);
+          li.appendChild(document.createTextNode(t.text));
+          guideUrgentList.appendChild(li);
+        });
+      } else {
+        actions.forEach(action => {
+          const li = document.createElement('li');
+          li.textContent = action;
+          guideUrgentList.appendChild(li);
+        });
+      }
+      const tipsLink = document.getElementById('btn-guide-open-tips');
+      if (tipsLink) tipsLink.classList.toggle('hidden', mode === 'care' || typeof window.openPhotoTips !== 'function');
     }
 
     // Crop-protection products

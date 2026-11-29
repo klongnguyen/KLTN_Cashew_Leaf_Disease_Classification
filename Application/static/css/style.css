@@ -3628,3 +3628,7 @@ img, video { max-width: 100%; }
   .tips-foot { flex-direction: column; align-items: stretch; }
   .tips-ok { width: 100%; }
 }
+
+.guide-tips-link { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0 0 0.5rem; }
+.guide-tips-link.hidden { display: none; }
+.guide-list li strong { color: var(--text-primary); }
