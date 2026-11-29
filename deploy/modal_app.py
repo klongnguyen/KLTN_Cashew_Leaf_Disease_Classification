@@ -48,6 +48,18 @@ image = (
 )
 
 
+with image.imports():
+    # Runs inside the container BEFORE the memory snapshot is taken: the models are loaded and warmed
+    # up once, and every later cold start restores that loaded process (about 4 s instead of 80-100 s).
+    import os
+    import sys
+
+    if os.path.exists(APP_DIR):
+        os.chdir(f"{APP_DIR}/Application")
+        sys.path.insert(0, f"{APP_DIR}/Application")
+        from server import app as fastapi_app  # loads + warms all models, verifies SHA-256
+
+
 @app.function(
     image=image,
     volumes={f"{APP_DIR}/{BUNDLE_ID}": models},
@@ -56,15 +68,9 @@ image = (
     timeout=300,
     scaledown_window=300,  # stay warm 5 min after the last request
     max_containers=1,
+    enable_memory_snapshot=True,
 )
 @modal.concurrent(max_inputs=4)
 @modal.asgi_app()
 def web():
-    import os
-    import sys
-
-    os.chdir(f"{APP_DIR}/Application")
-    sys.path.insert(0, f"{APP_DIR}/Application")
-    from server import app as fastapi_app  # loads + warms all models, verifies SHA-256
-
     return fastapi_app

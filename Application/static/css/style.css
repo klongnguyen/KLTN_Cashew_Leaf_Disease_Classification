@@ -3572,3 +3572,6 @@ img, video { max-width: 100%; }
 .scope-note-text { margin: 0; }
 .scope-note.is-warn { border-color: #fcd34d; background: #fffbeb; color: #78350f; }
 .scope-note.is-warn .scope-note-icon { color: #d97706; }
+
+.analyzing-wait { margin: 0.4rem 0 0; font-size: 0.85rem; line-height: 1.5; color: var(--text-muted); }
+.analyzing-wait.hidden { display: none; }

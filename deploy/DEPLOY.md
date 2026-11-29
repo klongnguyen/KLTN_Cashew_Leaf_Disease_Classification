@@ -26,8 +26,9 @@ modal volume put cashew-models EXP-DENSENET121-YOLO-COMBINED-TRAINING-035-NEGV04
 modal deploy deploy/modal_app.py      # sửa code Application/ thì chạy lại lệnh này
 ```
 
-Kiểm tra: `<url>/api/health`, `<url>/api/model-info` (phải là EXP-035). Lần gọi đầu (cold start) mất khoảng 1,5 phút
-vì nạp 5 DenseNet + YOLO; sau đó giữ ấm 5 phút.
+Kiểm tra: `<url>/api/health`, `<url>/api/model-info` (phải là EXP-035). Backend dùng *memory snapshot* của Modal:
+sau mỗi lần `modal deploy`, lần gọi đầu mất khoảng 1,5 phút để nạp 5 DenseNet + YOLO và tạo snapshot (hãy tự gọi `/api/health` một lần),
+các lần khởi động nguội sau đó chỉ còn khoảng 4 giây. Container vẫn tự tắt sau 5 phút không dùng.
 
 ## Giao diện (Vercel)
 

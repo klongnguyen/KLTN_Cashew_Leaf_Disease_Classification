@@ -720,18 +720,49 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // The server sleeps when nobody uses it and takes 1-2 minutes to wake up. Say so instead of leaving
+  // the user staring at a spinner, and wake it early (see warm-up below).
+  const analyzingWait = document.getElementById('analyzing-wait');
+  let analyzingWaitTimer = 0;
   function setAnalyzingState(isAnalyzing) {
+    clearTimeout(analyzingWaitTimer);
+    if (analyzingWait) analyzingWait.classList.add('hidden');
     if (isAnalyzing) {
       analyzingOverlay.classList.remove('hidden');
       uploadProgress.classList.remove('hidden');
       btnPredict.disabled = true;
       setStatus('Đang phân tích...');
+      analyzingWaitTimer = setTimeout(() => {
+        if (analyzingWait) analyzingWait.classList.remove('hidden');
+      }, 6000);
     } else {
       analyzingOverlay.classList.add('hidden');
       uploadProgress.classList.add('hidden');
       btnPredict.disabled = currentFile === null;
     }
   }
+
+  // ---- Wake the server before the first photo ----
+  // Opening the page sends a tiny request that starts the sleeping server, so by the time the user has
+  // picked a photo it is usually awake. While the user is active the page pings every 4 minutes to keep
+  // it awake (the server sleeps after 5 minutes of silence); it stops pinging once the user has been
+  // idle for 15 minutes or the tab is hidden, so an abandoned tab never keeps the server running.
+  (function keepServerAwake() {
+    const base = window.CASHEW_API_BASE || '';
+    let lastActive = Date.now();
+    const ping = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastActive > 15 * 60 * 1000) return;
+      fetch(`${base}/api/health`, { cache: 'no-store' }).catch(() => {});
+    };
+    ['pointerdown', 'keydown', 'paste', 'touchstart'].forEach(ev =>
+      window.addEventListener(ev, () => { lastActive = Date.now(); }, { passive: true }));
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') { lastActive = Date.now(); ping(); }
+    });
+    ping();
+    setInterval(ping, 4 * 60 * 1000);
+  })();
 
   function setStatus(text) {
     if (statusText) statusText.textContent = text;
