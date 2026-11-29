@@ -823,6 +823,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const foundDiseases = (result.diseases_detected || []).filter(d => d && d.label_vn);
     conclusionDiseaseName.textContent = conclusion.label === 'not_cashew_leaf'
       ? 'Ảnh không phải lá điều'
+      // Not sure: do NOT name a disease ("nghiêng về ...") -- a leaf outside the 3 known diseases would look diagnosed
+      : conclusion.abstain
+      ? 'Cần Chuyên Gia Kiểm Tra'
       : (conclusion.is_multi_disease && foundDiseases.length >= 2
         // "Bệnh A + Bệnh B (+ Bệnh C)": just the names, nothing about which one is the main one
         ? foundDiseases.map(d => String(d.label_vn).split(' / ')[0]).join(' + ')
@@ -1439,7 +1442,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Priority note: only for mixed diseases or an uncertain result. For a single
     // disease the backend note is just the lesion-area estimate, which we don't show.
     if (priorityDirectiveBox && guidePriorityNote) {
-      const priorityText = userText(treatmentPlan.priority_note);
+      // Uncertain result: the backend note may say which disease the photo "leans to"; keep it generic.
+      const priorityText = conclusion.abstain
+        ? 'Kết quả chưa đủ tin cậy để kết luận bệnh.'
+        : userText(treatmentPlan.priority_note);
       const showPriority = !!priorityText && (conclusion.is_multi_disease || mode === 'refer');
       priorityDirectiveBox.classList.toggle('hidden', !showPriority);
       guidePriorityNote.textContent = showPriority ? priorityText : '';
