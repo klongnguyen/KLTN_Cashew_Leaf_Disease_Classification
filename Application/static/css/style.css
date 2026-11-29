@@ -3629,6 +3629,7 @@ img, video { max-width: 100%; }
   .tips-ok { width: 100%; }
 }
 
-.guide-tips-link { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0 0 0.5rem; }
-.guide-tips-link.hidden { display: none; }
+.guide-tips-link { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; white-space: nowrap; }
+.panel-header-side { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 520px) { .panel-header { flex-wrap: wrap; gap: 0.4rem; } }
 .guide-list li strong { color: var(--text-primary); }

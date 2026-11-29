@@ -1520,8 +1520,6 @@ document.addEventListener('DOMContentLoaded', () => {
           guideUrgentList.appendChild(li);
         });
       }
-      const tipsLink = document.getElementById('btn-guide-open-tips');
-      if (tipsLink) tipsLink.classList.toggle('hidden', mode === 'care' || typeof window.openPhotoTips !== 'function');
     }
 
     // Crop-protection products

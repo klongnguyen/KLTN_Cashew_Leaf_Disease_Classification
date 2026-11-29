@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
   <!-- Main Stylesheet -->
-  <link rel="stylesheet" href="/static/css/style.css?v=20261111_30">
+  <link rel="stylesheet" href="/static/css/style.css?v=20261111_31">
 </head>
 
 <body>
@@ -839,9 +839,12 @@
                 <span class="panel-icon"><i class="fa-solid fa-microscope"></i></span>
                 <h2 class="panel-title">Kết quả nhận diện bệnh lá điều</h2>
               </div>
-              <div class="panel-status-tag" id="panel-status-tag">
-                <span class="status-dot-sm" id="status-dot-indicator"></span>
-                <span id="status-text">Chờ tải ảnh</span>
+              <div class="panel-header-side">
+                <div class="panel-status-tag" id="panel-status-tag">
+                  <span class="status-dot-sm" id="status-dot-indicator"></span>
+                  <span id="status-text">Chờ tải ảnh</span>
+                </div>
+                <button type="button" class="link-btn guide-tips-link" id="btn-guide-open-tips"><i class="fa-solid fa-camera"></i> Xem hướng dẫn chụp ảnh</button>
               </div>
             </div>
 
@@ -1002,7 +1005,6 @@
 
                   <div class="care-guide-block" id="guide-urgent-block">
                     <div class="guide-card-label"><i class="fa-solid fa-scissors"></i><span id="guide-urgent-label">Chăm sóc và vệ sinh vườn</span></div>
-                    <button type="button" class="link-btn guide-tips-link hidden" id="btn-guide-open-tips"><i class="fa-solid fa-camera"></i> Xem hướng dẫn chụp ảnh</button>
                     <ul class="guide-list" id="guide-urgent-list"></ul>
                   </div>
 
@@ -1279,7 +1281,7 @@
   <!-- Main JavaScript Application Logic -->
   <!-- API base URL: empty = same origin (local run). The Vercel build overwrites this file. -->
   <script src="/static/config.js"></script>
-  <script src="/static/js/app.js?v=20261111_30"></script>
+  <script src="/static/js/app.js?v=20261111_31"></script>
 </body>
 
 </html>
